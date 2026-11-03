@@ -7,7 +7,7 @@
         <!-- One knob for every Macro Deck package, so a build against a locally packed SDK is
              `dotnet build -p:MacroDeckSdkVersion=<version>` and nothing else - see README.md. Pinned
              rather than floated, because a 3.0.0-* float picks preview builds over newer beta ones. -->
-        <MacroDeckSdkVersion Condition="'$(MacroDeckSdkVersion)' == ''">3.0.0-beta.18</MacroDeckSdkVersion>
+        <MacroDeckSdkVersion Condition="'$(MacroDeckSdkVersion)' == ''">3.0.0</MacroDeckSdkVersion>
     </PropertyGroup>
 
     <ItemGroup>
@@ -21,8 +21,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageVersion Include="Silk.NET.OpenAL" Version="2.23.0" />
-        <PackageVersion Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.0" />
         <PackageVersion Include="NUnit" Version="4.3.2" />
         <PackageVersion Include="NUnit.Analyzers" Version="4.7.0" />

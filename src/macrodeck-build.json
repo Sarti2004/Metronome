@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "include": ["Assets/brushed-metal.jpg"],
+  "include": [],
   "targets": {
     "win-x64": {
       "executable": "dotnet",
       "arguments": [
         "publish",
-        "Metronome.csproj",
+        "Magnifier.csproj",
         "-c",
         "Release",
         "-r",
@@ -21,7 +21,7 @@
       "executable": "dotnet",
       "arguments": [
         "publish",
-        "Metronome.csproj",
+        "Magnifier.csproj",
         "-c",
         "Release",
         "-r",

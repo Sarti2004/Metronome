@@ -3,9 +3,9 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <!-- Silk.NET's OpenAL device and context handles are pointers. -->
+        <!-- The macOS lens calls Objective-C directly, with function pointers for its native callbacks. -->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <UserSecretsId>Metronome-PluginDevelopment</UserSecretsId>
+        <UserSecretsId>Magnifier-PluginDevelopment</UserSecretsId>
         <TargetFrameworks>net10.0</TargetFrameworks>
     </PropertyGroup>
 
@@ -27,19 +27,17 @@
         <PackageReference Include="MacroDeck.Plugin.Hosting" />
         <PackageReference Include="MacroDeck.Plugin.Serilog" />
         <PackageReference Include="MacroDeck.Sdk" />
-        <PackageReference Include="MacroDeck.Ui" />
-        
-        <PackageReference Include="Silk.NET.OpenAL" />
-        <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Magnifier.Tests" />
     </ItemGroup>
 
     <!-- The SDK reads the manifest from the content root at startup and resolves the icon path against
-         that same root, so both have to land next to the built executable. The widget background is
-         read from there too and registered as a UI resource. -->
+         that same root, so both have to land next to the built executable. -->
     <ItemGroup>
         <Content Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="Assets\icon.svg" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="Assets\brushed-metal.jpg" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

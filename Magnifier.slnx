@@ -5,6 +5,9 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/Metronome.csproj" />
+    <Project Path="src/Magnifier.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Magnifier.Tests/Magnifier.Tests.csproj" />
   </Folder>
 </Solution>

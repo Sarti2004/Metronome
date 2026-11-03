@@ -3,7 +3,7 @@
   <!-- The default-language file. Every translation is checked against it and the fallback chain ends
        here, so it is required even for a plugin that ships one language. Add a language by adding
        Localization/Strings.<culture>.resx beside it (Strings.de.resx, Strings.pt-BR.resx).
-       A dotted key becomes a nested class: Widgets.Metronome.Name is Strings.Widgets.Metronome.Name(). -->
+       A dotted key becomes a nested class: Actions.ToggleMagnifier.Name is Strings.Actions.ToggleMagnifier.Name(). -->
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
@@ -16,67 +16,70 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="Widgets.Metronome.Name" xml:space="preserve">
-    <value>Metronome</value>
+  <data name="Actions.ToggleMagnifier.Name" xml:space="preserve">
+    <value>Magnifier</value>
   </data>
-  <data name="Widgets.Metronome.Description" xml:space="preserve">
-    <value>Simple metronome for Macro deck</value>
+  <data name="Actions.ToggleMagnifier.Description" xml:space="preserve">
+    <value>Shows a click-through lens that magnifies the selected application under the pointer.</value>
   </data>
-  <data name="Widgets.Metronome.Tap" xml:space="preserve">
-    <value>Tap</value>
-  </data>
-  <data name="Widgets.Metronome.Sound.Label" xml:space="preserve">
-    <value>Sound</value>
-  </data>
-  <data name="Widgets.Metronome.Sound.Description" xml:space="preserve">
-    <value></value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.Click" xml:space="preserve">
-    <value>Click</value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.Woodblock" xml:space="preserve">
-    <value>Woodblock</value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.Clave" xml:space="preserve">
-    <value>Clave</value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.Beep" xml:space="preserve">
-    <value>Beep</value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.Cowbell" xml:space="preserve">
-    <value>Cowbell</value>
-  </data>
-  <data name="Widgets.Metronome.Sounds.HiHat" xml:space="preserve">
-    <value>Hi-hat</value>
-  </data>
-  <data name="Actions.SetTempo.Name" xml:space="preserve">
-    <value>Set tempo</value>
-  </data>
-  <data name="Actions.SetTempo.Description" xml:space="preserve">
-    <value>Sets the metronome tempo (bpm)</value>
-  </data>
-  <data name="Actions.SetTempo.Tempo.Label" xml:space="preserve">
-    <value>Tempo (BPM)</value>
-  </data>
-  <data name="Actions.StartStop.Name" xml:space="preserve">
-    <value>Start/stop metronome</value>
-  </data>
-  <data name="Actions.StartStop.Description" xml:space="preserve">
-    <value></value>
-  </data>
-  <data name="Actions.StartStop.Command.Label" xml:space="preserve">
+  <data name="Actions.ToggleMagnifier.Command.Label" xml:space="preserve">
     <value>Command</value>
   </data>
-  <data name="Actions.StartStop.Commands.Toggle" xml:space="preserve">
+  <data name="Actions.ToggleMagnifier.Commands.Toggle" xml:space="preserve">
     <value>Toggle</value>
   </data>
-  <data name="Actions.StartStop.Commands.Start" xml:space="preserve">
-    <value>Start</value>
+  <data name="Actions.ToggleMagnifier.Commands.Start" xml:space="preserve">
+    <value>Turn on</value>
   </data>
-  <data name="Actions.StartStop.Commands.Stop" xml:space="preserve">
-    <value>Stop</value>
+  <data name="Actions.ToggleMagnifier.Commands.Stop" xml:space="preserve">
+    <value>Turn off</value>
   </data>
-  <data name="Actions.NoOpenMetronome" xml:space="preserve">
-    <value>No open metronome widgets.</value>
+  <data name="Actions.ToggleMagnifier.Target.Label" xml:space="preserve">
+    <value>Application</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Target.Description" xml:space="preserve">
+    <value>Application name, macOS bundle identifier or Windows executable name. A trailing * matches by prefix.</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Zoom.Label" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Shape.Label" xml:space="preserve">
+    <value>Lens shape</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Shapes.RoundedRectangle" xml:space="preserve">
+    <value>Rounded rectangle</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Shapes.Circle" xml:space="preserve">
+    <value>Circle</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Width.Label" xml:space="preserve">
+    <value>Lens width</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.Height.Label" xml:space="preserve">
+    <value>Lens height</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.States.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Actions.ToggleMagnifier.States.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Status.ChooseWindow" xml:space="preserve">
+    <value>Choose the window to magnify in the system picker.</value>
+  </data>
+  <data name="Errors.TargetNotRunning" xml:space="preserve">
+    <value>The selected application is not running.</value>
+  </data>
+  <data name="Errors.NoVisibleWindow" xml:space="preserve">
+    <value>The selected application has no visible window on this desktop.</value>
+  </data>
+  <data name="Errors.PermissionDenied" xml:space="preserve">
+    <value>Allow Macro Deck under System Settings, Privacy &amp; Security, Screen Recording, then restart Macro Deck.</value>
+  </data>
+  <data name="Errors.Unsupported" xml:space="preserve">
+    <value>The magnifier is not available on this operating system yet.</value>
+  </data>
+  <data name="Errors.StartFailed" xml:space="preserve">
+    <value>The magnifier could not start capturing the window. See the plugin log for details.</value>
   </data>
 </root>

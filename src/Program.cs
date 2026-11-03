@@ -1,6 +1,9 @@
 using MacroDeck.Plugin.Hosting;
 using MacroDeck.Plugin.Serilog;
-using Metronome;
+using Magnifier;
+using Magnifier.Lens;
+using Magnifier.Platform.Mac;
+using Magnifier.Platform.Windows;
 using Microsoft.Extensions.DependencyInjection;
 
 // Identity, description and icon are not set here: they come from manifest.json at the content root.
@@ -9,8 +12,32 @@ using Microsoft.Extensions.DependencyInjection;
 var plugin = MacroDeckPlugin.CreatePlugin(args)
 	.UseMacroDeckLogging()
 	.UseLocalization(Strings.LocalizationCatalog)
-	.ConfigureServices((_, services) => services.AddSingleton<ClickPlayer>().AddSingleton<ImageGenerator>())
+	.ConfigureServices((_, services) =>
+	{
+		if (OperatingSystem.IsMacOS())
+		{
+			services.AddSingleton<ILensPlatform, MacLensPlatform>();
+		}
+		else if (OperatingSystem.IsWindows())
+		{
+			services.AddSingleton<ILensPlatform, WindowsLensPlatform>();
+		}
+		else
+		{
+			services.AddSingleton<ILensPlatform, UnsupportedLensPlatform>();
+		}
+
+		services.AddSingleton<MagnifierSession>();
+	})
 	.RegisterIntegration<PluginIntegration>()
 	.Build();
 
-await plugin.RunAsync();
+var running = plugin.RunAsync();
+
+// AppKit only works on the process's real main thread, which an await would give up.
+if (OperatingSystem.IsMacOS())
+{
+	MacMainThread.Run(running);
+}
+
+await running;
