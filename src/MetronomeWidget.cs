@@ -52,7 +52,7 @@ public sealed class MetronomeWidget : IDisposable
 	private readonly List<long> _taps = new(MaxTapsAveraged);
 	private readonly Action<int> _tempoChanged;
 	private readonly ClickPlayer? _clickPlayer;
-	private readonly string _sound;
+	private volatile string _sound;
 	private readonly Func<int, Task<UiResource?>>? _beatImages;
 	private int _beatImageVersion;
 	private double _faderWidth;
@@ -78,9 +78,21 @@ public sealed class MetronomeWidget : IDisposable
 
 	public bool IsPlaying => _playing.Peek();
 
+	public int CountDownClicks { get; set; } = Actions.CountDownAction.DefaultClicks;
+
+	public void SetSound(string sound) => _sound = sound;
+
 	private double Level => (double)(_tempo.Value - MinTempo) / (MaxTempo - MinTempo);
 
-	public UiElement Build(UiResource? background, UiSize safeArea) => new UiButton
+	public UiElement Build(UiResource? background, UiSize safeArea, UiEventHandler? playLongPress = null)
+	{
+		UiEventHandler[] play = playLongPress is null
+			? [UiEventHandler.On(UiComponentEvents.Press, TogglePlaying)]
+			: [UiEventHandler.On(UiComponentEvents.Press, TogglePlaying), playLongPress];
+		return Build(background, safeArea, play);
+	}
+
+	private UiButton Build(UiResource? background, UiSize safeArea, UiEventHandler[] play) => new()
 	{
 		Key = "metronome",
 		Corner = UiComponentButtonCorners.Tile,
@@ -94,28 +106,28 @@ public sealed class MetronomeWidget : IDisposable
 			{
 				Key = "layout",
 				Fill = true,
-				Default = Compact(),
+				Default = Compact(play),
 				Variants =
 				[
-					new UiResponsiveVariant { MinAspect = 1.5, Content = Landscape() },
-					new UiResponsiveVariant { MaxAspect = 0.67, Content = Portrait() },
+					new UiResponsiveVariant { MinAspect = 1.5, Content = Landscape(play) },
+					new UiResponsiveVariant { MaxAspect = 0.67, Content = Portrait(play) },
 				],
 			},
 		],
 	};
 
-	private UiStack Landscape() => Column("landscape",
+	private UiStack Landscape(UiEventHandler[] play) => Column("landscape",
 		Row("top", 0.4, StepKeys(-FineTempoStep, -TempoStep), Display(), StepKeys(FineTempoStep, TempoStep)),
-		Row("bottom", 0.32, BeatIndicator(), Fader(), PlayKey(0.32), TapKey(0.32)));
+		Row("bottom", 0.32, BeatIndicator(), Fader(), PlayKey(play, 0.32), TapKey(0.32)));
 
-	private UiStack Compact() => Column("compact",
+	private UiStack Compact(UiEventHandler[] play) => Column("compact",
 		Display(0.36),
-		Row("keys", 0.24, StepKeys(-TempoStep), PlayKey(), TapKey(), StepKeys(TempoStep)),
+		Row("keys", 0.24, StepKeys(-TempoStep), PlayKey(play), TapKey(), StepKeys(TempoStep)),
 		Row("fader-row", 0.2, BeatIndicator(), Fader()));
 
-	private UiStack Portrait() => Column("portrait",
+	private UiStack Portrait(UiEventHandler[] play) => Column("portrait",
 		Display(0.7, digitSize: 0.3),
-		Row("keys", 0.24, StepKeys(-TempoStep), PlayKey(), TapKey(), StepKeys(TempoStep)),
+		Row("keys", 0.24, StepKeys(-TempoStep), PlayKey(play), TapKey(), StepKeys(TempoStep)),
 		Row("fader-row", 0.24, BeatIndicator(), Fader()));
 
 	private static UiStack Column(string key, params UiElement[] children) => new()
@@ -290,13 +302,13 @@ public sealed class MetronomeWidget : IDisposable
 	private UiModifier StepKey(int delta) => Key(
 		(delta < 0 ? "minus" : "plus") + Math.Abs(delta).ToString(CultureInfo.InvariantCulture),
 		StepKeySize,
-		UiEventHandler.On(UiComponentEvents.Press, () => SetManualTempo(_tempo.Peek() + delta)),
+		[UiEventHandler.On(UiComponentEvents.Press, () => SetManualTempo(_tempo.Peek() + delta))],
 		Label(delta.ToString("+0;−0", CultureInfo.InvariantCulture), LabelColor));
 
-	private UiModifier PlayKey(double? mainSize = null) => Key(
+	private UiModifier PlayKey(UiEventHandler[] events, double? mainSize = null) => Key(
 		"play",
 		mainSize,
-		UiEventHandler.On(UiComponentEvents.Press, TogglePlaying),
+		events,
 		new UiWhen
 		{
 			Key = "stop-glyph",
@@ -368,7 +380,7 @@ public sealed class MetronomeWidget : IDisposable
 	private UiModifier TapKey(double? mainSize = null) => Key(
 		"tap",
 		mainSize,
-		UiEventHandler.On(UiComponentEvents.PressStart, Tap),
+		[UiEventHandler.On(UiComponentEvents.PressStart, Tap)],
 		new UiModifier
 		{
 			Key = "led-frame",
@@ -393,7 +405,7 @@ public sealed class MetronomeWidget : IDisposable
 		Shadow = false,
 	};
 
-	private static UiModifier Key(string key, double? mainSize, UiEventHandler handler, params UiElement[] content) => new()
+	private static UiModifier Key(string key, double? mainSize, UiEventHandler[] events, params UiElement[] content) => new()
 	{
 		Key = $"{key}-bezel",
 		MainSize = Extent(mainSize),
@@ -415,7 +427,7 @@ public sealed class MetronomeWidget : IDisposable
 				Justify = UiComponentJustify.Center,
 				Align = UiComponentAlignments.Center,
 				Gap = UiSize.FromBasis(0.018),
-				Events = [handler],
+				Events = events,
 				Children = content,
 			},
 		},
@@ -506,7 +518,7 @@ public sealed class MetronomeWidget : IDisposable
 
 			if (playing)
 			{
-				StartPlaying();
+				_ = StartPlaying();
 			}
 			else
 			{
@@ -522,13 +534,21 @@ public sealed class MetronomeWidget : IDisposable
 		_playing.Value = false;
 	}
 
-	private void StartPlaying()
+	public Task<bool> CountDownAsync(int clicks)
+	{
+		lock (_controlGate)
+		{
+			return StartPlaying(clicks);
+		}
+	}
+
+	private Task<bool> StartPlaying(int? clicks = null)
 	{
 		var ticker = new CancellationTokenSource();
 		Interlocked.Exchange(ref _ticker, ticker)?.Cancel();
 		_playing.Value = true;
 		ShowBeatImage(settle: false);
-		_ = ClickAsync(ticker);
+		return ClickAsync(ticker, clicks);
 	}
 
 	private void ShowBeatImage(bool settle)
@@ -570,21 +590,45 @@ public sealed class MetronomeWidget : IDisposable
 		}
 	}
 
-	private async Task ClickAsync(CancellationTokenSource ticker)
+	private async Task<bool> ClickAsync(CancellationTokenSource ticker, int? clicks)
 	{
 		try
 		{
 			using var audio = _clickPlayer is null ? null : await Task.Run(_clickPlayer.Acquire, ticker.Token);
 			var nextBeat = Stopwatch.GetTimestamp();
-			while (true)
+			var beat = 0L;
+			for (var count = 0; clicks is null || count < clicks; count++)
 			{
 				await WaitUntilAsync(nextBeat, ticker.Token);
 				_clickPlayer?.Play(_sound);
-				nextBeat += (long)(Stopwatch.Frequency * 60.0 / _tempo.Peek());
+				beat = (long)(Stopwatch.Frequency * 60.0 / _tempo.Peek());
+				nextBeat += beat;
+			}
+
+			await WaitUntilAsync(nextBeat - (long)(beat * (1 - ImageGenerator.LitFraction) / 2), ticker.Token);
+			lock (_controlGate)
+			{
+				if (_ticker == ticker)
+				{
+					HideBeatImage();
+				}
+			}
+
+			await WaitUntilAsync(nextBeat, ticker.Token);
+			lock (_controlGate)
+			{
+				if (_ticker != ticker)
+				{
+					return false;
+				}
+
+				StopPlaying();
+				return true;
 			}
 		}
 		catch (OperationCanceledException)
 		{
+			return false;
 		}
 		finally
 		{
@@ -612,7 +656,11 @@ public sealed class MetronomeWidget : IDisposable
 
 	public void Dispose()
 	{
-		StopTicker();
+		lock (_controlGate)
+		{
+			StopTicker();
+		}
+
 		Interlocked.Increment(ref _beatImageVersion);
 	}
 

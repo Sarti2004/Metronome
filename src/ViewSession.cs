@@ -22,6 +22,8 @@ public sealed class ViewSession : IUiSession
 
 	public event EventHandler? Changed;
 
+	public IUiEventOrigin? Origin { get; private set; }
+
 	public event EventHandler<UiSessionFaultedEventArgs>? Faulted;
 
 	public UiTree BuildTree() => _view.Tree;
@@ -30,7 +32,11 @@ public sealed class ViewSession : IUiSession
 
 	public void Dispatch(UiEvent uiEvent) => _view.Dispatch(uiEvent);
 
-	public void Dispatch(UiEvent uiEvent, IUiEventOrigin origin) => _view.Dispatch(uiEvent);
+	public void Dispatch(UiEvent uiEvent, IUiEventOrigin origin)
+	{
+		Origin = origin;
+		_view.Dispatch(uiEvent);
+	}
 
 	public ValueTask DisposeAsync()
 	{

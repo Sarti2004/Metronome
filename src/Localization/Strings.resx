@@ -49,6 +49,12 @@
   <data name="Widgets.Metronome.Sounds.HiHat" xml:space="preserve">
     <value>Hi-hat</value>
   </data>
+  <data name="Widgets.Metronome.CountDown.Title" xml:space="preserve">
+    <value>Count down</value>
+  </data>
+  <data name="Widgets.Metronome.CountDown.Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
   <data name="Actions.SetTempo.Name" xml:space="preserve">
     <value>Set tempo</value>
   </data>
@@ -75,6 +81,21 @@
   </data>
   <data name="Actions.StartStop.Commands.Stop" xml:space="preserve">
     <value>Stop</value>
+  </data>
+  <data name="Actions.CountDown.Name" xml:space="preserve">
+    <value>Count down</value>
+  </data>
+  <data name="Actions.CountDown.Description" xml:space="preserve">
+    <value>Plays a number of clicks, then stops and fires the Count down finished event</value>
+  </data>
+  <data name="Actions.CountDown.Clicks.Label" xml:space="preserve">
+    <value>Clicks</value>
+  </data>
+  <data name="Events.CountDownFinished.Name" xml:space="preserve">
+    <value>Count down finished</value>
+  </data>
+  <data name="Events.CountDownFinished.Description" xml:space="preserve">
+    <value>Fires one beat after the last click of a count down</value>
   </data>
   <data name="Actions.NoOpenMetronome" xml:space="preserve">
     <value>No open metronome widgets.</value>

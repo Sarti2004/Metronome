@@ -11,7 +11,7 @@ namespace Metronome;
 public sealed class ImageGenerator
 {
 	private const int CentisecondsPerMinute = 6000;
-	private const double LitFraction = 0.4;
+	internal const double LitFraction = 0.4;
 
 	private static readonly byte[] LitColor = Convert.FromHexString(MetronomeWidget.AccentColor.AsSpan(1));
 	private static readonly byte[] DarkColor = Convert.FromHexString(MetronomeWidget.LedOffColor.AsSpan(1));
