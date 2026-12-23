@@ -1,3 +1,5 @@
+<a href="https://macro-deck.app/store/com.sarti2004.metronome"><img alt="Open in the Macro Deck Store" src="https://assets.macro-deck.app/branding/Open%20in%20the%20Macro%20Deck%20Store%20Badge%20Dark.png" height="56" align="right"></a>
+
 # Metronome for MacroDeck 3
 
 A simple metronome widget for MacroDeck 3 with tap tempo, adjustable BPM, and click sound selection.
