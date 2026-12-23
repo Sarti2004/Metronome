@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Serilog;
 using Silk.NET.OpenAL;
 
@@ -11,6 +12,16 @@ public sealed class ClickPlayer : IDisposable
 	
 	private const int MixRefreshHz = 250;
 
+	private const int DeviceClock = 0x1600; // ALC_DEVICE_CLOCK_SOFT
+	private const int DeviceClockLatency = 0x1602; // ALC_DEVICE_CLOCK_LATENCY_SOFT
+	private const long Millisecond = 1_000_000; // in device clock units
+	private const long Lead = 10 * Millisecond;
+	private const long MixWindow = 30 * Millisecond; // longer than one mixer update
+	private const long MaxOutputDelay = 500 * Millisecond;
+	private const long ResyncThreshold = 200 * Millisecond;
+	private const int ClockSmoothing = 8;
+
+	private static readonly TimeSpan CalibrationTime = TimeSpan.FromMilliseconds(45);
 	private static readonly TimeSpan AuditionLength = TimeSpan.FromMilliseconds(400);
 	private static readonly Dictionary<string, short[]> Samples =
 		ClickSounds.All.ToDictionary(sound => sound.Id, sound => ClickSounds.Synthesize(sound, SampleRate));
@@ -21,7 +32,10 @@ public sealed class ClickPlayer : IDisposable
 	private AL? _al;
 	private unsafe Device* _device;
 	private unsafe Context* _context;
-	private readonly Dictionary<string, (uint Buffer, uint Source)> _voices = [];
+	private readonly Dictionary<string, Voice> _voices = [];
+	private unsafe delegate* unmanaged[Cdecl]<Device*, int, int, long*, void> _getInteger64;
+	private unsafe delegate* unmanaged[Cdecl]<uint, long, void> _playAtTime;
+	private long _clockOffset;
 	private int _users;
 
 	public ClickPlayer(ILogger logger) => _logger = logger.ForContext<ClickPlayer>();
@@ -40,16 +54,80 @@ public sealed class ClickPlayer : IDisposable
 		return new Lease(this);
 	}
 
-	public void Play(string sound)
+	public void Play(string sound) => Play(sound, Stopwatch.GetTimestamp());
+
+	/// Plays the click a constant delay after the given Stopwatch timestamp, regardless of when the mixer next runs.
+	/// Returns that delay, up to when the click is heard, so the beat light can wait for it.
+	public unsafe TimeSpan Play(string sound, long timestamp)
 	{
 		lock (_gate)
 		{
-			if (_al is not null && _voices.TryGetValue(sound, out var voice))
+			if (_al is null || !_voices.TryGetValue(sound, out var voice))
 			{
-				_al.SourcePlay(voice.Source);
+				return TimeSpan.Zero;
 			}
+
+			// Alternating sources let the previous click ring out while the next one is already queued.
+			var source = voice.NextSource();
+			if (_playAtTime == null)
+			{
+				_al.SourcePlay(source);
+				return TimeSpan.Zero;
+			}
+
+			_playAtTime(source, ToDeviceTime(timestamp));
+			return ReadOutputDelay();
 		}
 	}
+
+	private long ToDeviceTime(long timestamp)
+	{
+		var error = ReadClockOffset() - _clockOffset;
+		if (Math.Abs(error) > ResyncThreshold)
+		{
+			_clockOffset += error;
+		}
+		else if (error > 0)
+		{
+			_clockOffset += error / ClockSmoothing;
+		}
+		else if (error < -MixWindow)
+		{
+			_clockOffset += (error + MixWindow) / ClockSmoothing;
+		}
+
+		return ToNanoseconds(timestamp) + _clockOffset + Lead;
+	}
+
+	private unsafe TimeSpan ReadOutputDelay()
+	{
+		var reading = stackalloc long[2];
+		_getInteger64(_device, DeviceClockLatency, 2, reading);
+		var heardOffset = reading[0] - reading[1] - ToNanoseconds(Stopwatch.GetTimestamp());
+		var delay = Math.Clamp(_clockOffset + Lead - heardOffset, 0, MaxOutputDelay);
+		return TimeSpan.FromTicks(delay / TimeSpan.NanosecondsPerTick);
+	}
+
+	private void CalibrateClock()
+	{
+		_clockOffset = long.MinValue;
+		var started = Stopwatch.GetTimestamp();
+		while (Stopwatch.GetElapsedTime(started) < CalibrationTime)
+		{
+			_clockOffset = Math.Max(_clockOffset, ReadClockOffset());
+			Thread.Yield();
+		}
+	}
+
+	private unsafe long ReadClockOffset()
+	{
+		long clock;
+		_getInteger64(_device, DeviceClock, 1, &clock);
+		return clock - ToNanoseconds(Stopwatch.GetTimestamp());
+	}
+
+	private static long ToNanoseconds(long timestamp) =>
+		(long)((Int128)timestamp * 1_000_000_000 / Stopwatch.Frequency);
 
 	public async Task AuditionAsync(string sound)
 	{
@@ -98,9 +176,17 @@ public sealed class ClickPlayer : IDisposable
 			{
 				var buffer = _al.GenBuffer();
 				_al.BufferData(buffer, BufferFormat.Mono16, samples, SampleRate);
-				var source = _al.GenSource();
-				_al.SetSourceProperty(source, SourceInteger.Buffer, buffer);
-				_voices[id] = (buffer, source);
+				var voice = new Voice(buffer, _al.GenSource(), _al.GenSource());
+				_al.SetSourceProperty(voice.First, SourceInteger.Buffer, buffer);
+				_al.SetSourceProperty(voice.Second, SourceInteger.Buffer, buffer);
+				_voices[id] = voice;
+			}
+
+			if (_alc.IsExtensionPresent(_device, "ALC_SOFT_device_clock") && _al.IsExtensionPresent("AL_SOFT_source_start_delay"))
+			{
+				_getInteger64 = (delegate* unmanaged[Cdecl]<Device*, int, int, long*, void>)_alc.GetProcAddress(_device, "alcGetInteger64vSOFT");
+				_playAtTime = (delegate* unmanaged[Cdecl]<uint, long, void>)_al.GetProcAddress("alSourcePlayAtTimeSOFT");
+				CalibrateClock();
 			}
 		}
 #pragma warning disable CA1031 // A missing native library or audio device surfaces as many exception types; the metronome must keep running silently.
@@ -116,10 +202,11 @@ public sealed class ClickPlayer : IDisposable
 	{
 		if (_al is not null)
 		{
-			foreach (var (buffer, source) in _voices.Values)
+			foreach (var voice in _voices.Values)
 			{
-				_al.DeleteSource(source);
-				_al.DeleteBuffer(buffer);
+				_al.DeleteSource(voice.First);
+				_al.DeleteSource(voice.Second);
+				_al.DeleteBuffer(voice.Buffer);
 			}
 		}
 
@@ -145,6 +232,23 @@ public sealed class ClickPlayer : IDisposable
 		_alc = null;
 		_device = null;
 		_context = null;
+		_getInteger64 = null;
+		_playAtTime = null;
+	}
+
+	private sealed class Voice(uint buffer, uint first, uint second)
+	{
+		private bool _useSecond;
+
+		public uint Buffer => buffer;
+		public uint First => first;
+		public uint Second => second;
+
+		public uint NextSource()
+		{
+			_useSecond = !_useSecond;
+			return _useSecond ? first : second;
+		}
 	}
 
 	private sealed class Lease(ClickPlayer owner) : IDisposable

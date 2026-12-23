@@ -54,7 +54,12 @@ public sealed class MetronomeWidget : IDisposable
 	private readonly ClickPlayer? _clickPlayer;
 	private volatile string _sound;
 	private readonly Func<int, Task<UiResource?>>? _beatImages;
+	private const int RefreshBeats = 16;
+
+	// Sends the light ahead of the click to compensate network.
+	private static readonly TimeSpan LightLead = TimeSpan.FromMilliseconds(30);
 	private int _beatImageVersion;
+	private PendingImage? _pendingBeatImage;
 	private double _faderWidth;
 	private CancellationTokenSource? _ticker;
 	
@@ -559,6 +564,14 @@ public sealed class MetronomeWidget : IDisposable
 		}
 	}
 
+	private void RefreshBeatImage(int version)
+	{
+		if (_beatImages is not null)
+		{
+			_ = LoadBeatImageAsync(_tempo.Peek(), settle: false, version);
+		}
+	}
+
 	private async Task LoadBeatImageAsync(int tempo, bool settle, int version)
 	{
 		if (settle)
@@ -574,18 +587,43 @@ public sealed class MetronomeWidget : IDisposable
 		var image = await _beatImages!(tempo);
 		lock (_beatImageGate)
 		{
-			if (version == _beatImageVersion)
+			if (version == _beatImageVersion && image is not null)
 			{
-				_beatImage.Value = image;
+				_pendingBeatImage = new PendingImage(version, image);
 			}
 		}
 	}
+
+	private PendingImage? TakePendingBeatImage()
+	{
+		lock (_beatImageGate)
+		{
+			var pending = _pendingBeatImage;
+			_pendingBeatImage = null;
+			return pending;
+		}
+	}
+
+	private async Task RevealBeatImageAsync(PendingImage pending, long heardAt)
+	{
+		await WaitUntilAsync(heardAt, CancellationToken.None);
+		lock (_beatImageGate)
+		{
+			if (pending.Version == _beatImageVersion)
+			{
+				_beatImage.Value = pending.Image;
+			}
+		}
+	}
+
+	private sealed record PendingImage(int Version, UiResource Image);
 
 	private void HideBeatImage()
 	{
 		lock (_beatImageGate)
 		{
 			Interlocked.Increment(ref _beatImageVersion);
+			_pendingBeatImage = null;
 			_beatImage.Value = null;
 		}
 	}
@@ -597,15 +635,36 @@ public sealed class MetronomeWidget : IDisposable
 			using var audio = _clickPlayer is null ? null : await Task.Run(_clickPlayer.Acquire, ticker.Token);
 			var nextBeat = Stopwatch.GetTimestamp();
 			var beat = 0L;
+			var outputDelay = 0L;
+			var beatsShown = 0;
+			var shownVersion = 0;
 			for (var count = 0; clicks is null || count < clicks; count++)
 			{
 				await WaitUntilAsync(nextBeat, ticker.Token);
-				_clickPlayer?.Play(_sound);
+				var heardAfter = _clickPlayer?.Play(_sound, nextBeat) ?? TimeSpan.Zero;
+				outputDelay = (long)(Math.Max(0, (heardAfter - LightLead).TotalSeconds) * Stopwatch.Frequency);
+				beatsShown++;
+				if (TakePendingBeatImage() is { } pending)
+				{
+					if (pending.Version != shownVersion)
+					{
+						shownVersion = pending.Version;
+						beatsShown = 1;
+					}
+
+					_ = RevealBeatImageAsync(pending, nextBeat + outputDelay);
+				}
+
 				beat = (long)(Stopwatch.Frequency * 60.0 / _tempo.Peek());
 				nextBeat += beat;
+
+				if ((beatsShown == 1 || beatsShown % RefreshBeats == 0) && (clicks is null || count + 1 < clicks))
+				{
+					RefreshBeatImage(shownVersion);
+				}
 			}
 
-			await WaitUntilAsync(nextBeat - (long)(beat * (1 - ImageGenerator.LitFraction) / 2), ticker.Token);
+			await WaitUntilAsync(Math.Min(LightsOut(nextBeat, beat) + outputDelay, nextBeat), ticker.Token);
 			lock (_controlGate)
 			{
 				if (_ticker == ticker)
@@ -635,6 +694,8 @@ public sealed class MetronomeWidget : IDisposable
 			ticker.Dispose();
 		}
 	}
+
+	private static long LightsOut(long nextBeat, long beat) => nextBeat - (long)(beat * (1 - ImageGenerator.LitFraction) / 2);
 
 	// Task.Delay is only as fine as the OS timer (about 15 ms on Windows)
 	private static async Task WaitUntilAsync(long deadline, CancellationToken token)

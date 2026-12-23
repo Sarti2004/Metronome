@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "com.sarti2004.metronome",
   "name": "Metronome",
-  "version": "1.2.0-beta.5",
+  "version": "1.2.0-beta.9",
   "description": "Simple metronome widget for Macro Deck.",
   "homepage": "https://github.com/Sarti2004/Metronome",
   "repository": "https://github.com/Sarti2004/Metronome.git",
@@ -15,6 +15,14 @@
     },
     "osx-arm64": {
       "executable": "runtimes/osx-arm64/Metronome.dll",
+      "runtime": { "kind": "FrameworkDependent", "dotnetVersion": "10.0" }
+    },
+    "linux-x64": {
+      "executable": "runtimes/linux-x64/Metronome.dll",
+      "runtime": { "kind": "FrameworkDependent", "dotnetVersion": "10.0" }
+    },
+    "linux-arm64": {
+      "executable": "runtimes/linux-arm64/Metronome.dll",
       "runtime": { "kind": "FrameworkDependent", "dotnetVersion": "10.0" }
     }
   },
